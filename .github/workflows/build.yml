@@ -1,19 +1,42 @@
 name: Build
+
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
           cache: maven
-      - run: mvn -B package
-      - uses: actions/upload-artifact@v4
+
+      - name: Compilar
+        run: mvn -B clean package
+
+      - name: Ver qué se generó
+        run: ls -la target
+
+      - name: Guardar el jar como artifact
+        uses: actions/upload-artifact@v4
         with:
           name: zSRooms
           path: target/zSRooms.jar
+          if-no-files-found: error
+
+      - name: Publicar el jar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest target/zSRooms.jar --title "zSRooms (última versión)" --notes "Build automático del commit ${{ github.sha }}" --target "${{ github.sha }}"
