@@ -25,6 +25,11 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(plugin.msg("usage", "%usage%", u));
     }
 
+    /** "No tenés permiso" indicando qué permiso falta. */
+    private void noPerm(CommandSender s, String node) {
+        s.sendMessage(plugin.msg("no-permission") + ZSRooms.color(" &7(" + node + ")"));
+    }
+
     private Room room(CommandSender s, String name) {
         Room r = plugin.manager().get(name);
         if (r == null) s.sendMessage(plugin.msg("room-not-found", "%room%", name));
@@ -47,18 +52,19 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (!s.hasPermission("zsrooms.use")) {
-                s.sendMessage(plugin.msg("no-permission"));
+                noPerm(s, "zsrooms.use");
                 return true;
             }
             plugin.gui().openMain((Player) s);
             return true;
         }
 
-        // /room team ... lo puede usar cualquier jugador
+        // estos dos los puede usar cualquier jugador
         if (a[0].equalsIgnoreCase("team")) return team(s, a);
+        if (a[0].equalsIgnoreCase("perm")) return perm(s);
 
         if (!s.hasPermission("zsrooms.admin")) {
-            s.sendMessage(plugin.msg("no-permission"));
+            noPerm(s, "zsrooms.admin");
             return true;
         }
 
@@ -419,6 +425,22 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    // ---------------------------------------------------------------- /room perm
+
+    /** Muestra qué permisos ve el plugin en la cuenta del jugador (para diagnosticar). */
+    private boolean perm(CommandSender s) {
+        if (!(s instanceof Player)) {
+            s.sendMessage(plugin.msg("players-only"));
+            return true;
+        }
+        Player p = (Player) s;
+        s.sendMessage(ZSRooms.color("&8[&bzSRooms&8] &7Permisos que ve el plugin en tu cuenta:"));
+        for (String node : new String[]{"zsrooms.use", "zsrooms.team", "zsrooms.admin", "zsrooms.bypass"}) {
+            s.sendMessage(ZSRooms.color((p.hasPermission(node) ? "&a✔ " : "&c✘ ") + "&f" + node));
+        }
+        return true;
+    }
+
     // ---------------------------------------------------------------- /room team
 
     private boolean team(CommandSender s, String[] a) {
@@ -427,16 +449,14 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         Player p = (Player) s;
-        if (!p.hasPermission("zsrooms.team")) {
-            p.sendMessage(plugin.msg("no-permission"));
-            return true;
-        }
         TeamManager tm = plugin.teams();
         String help = "/room team <2v2|3v3|4v4> invite <nick> <aliado|enemigo>  |  /room team accept|deny|leave|info";
         if (a.length < 2) {
             usage(p, help);
             return true;
         }
+
+        // aceptar, rechazar, salir e info no piden permiso: el que recibe la invitación siempre puede responder
         switch (a[1].toLowerCase()) {
             case "accept":
                 tm.accept(p, a.length >= 3 ? a[2] : null);
@@ -452,6 +472,12 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
                 return true;
             default:
                 break;
+        }
+
+        // invitar sí necesita zsrooms.team
+        if (!p.hasPermission("zsrooms.team")) {
+            noPerm(p, "zsrooms.team");
+            return true;
         }
         int size = Room.parseMode(a[1]);
         if (size < 2 || a.length < 5 || !a[2].equalsIgnoreCase("invite")) {
@@ -514,6 +540,7 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
         if (a.length == 1) {
             List<String> subs = new ArrayList<>();
             subs.add("team");
+            subs.add("perm");
             if (admin) {
                 subs.addAll(Arrays.asList("wand", "create", "save", "delete", "setname", "mode", "bet", "utilities",
                         "effects", "keepinventory", "blocks", "times", "settime", "reload"));
@@ -570,4 +597,4 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
         }
         return new ArrayList<>();
     }
-                    }
+            }
