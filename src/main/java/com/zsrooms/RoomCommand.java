@@ -450,19 +450,23 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
         }
         Player p = (Player) s;
         TeamManager tm = plugin.teams();
-        String help = "/room team <2v2|3v3|4v4> invite <nick> <aliado|enemigo>  |  /room team accept|deny|leave|info";
+        String help = "/room team <2v2|3v3|4v4> invite <nick> <aliado|enemigo>  |  /room team accept|deny|invites|leave|info";
         if (a.length < 2) {
             usage(p, help);
             return true;
         }
 
-        // aceptar, rechazar, salir e info no piden permiso: el que recibe la invitación siempre puede responder
+        // aceptar, rechazar, ver invitaciones, salir e info no piden permiso:
+        // el que recibe la invitación siempre puede responder
         switch (a[1].toLowerCase()) {
             case "accept":
                 tm.accept(p, a.length >= 3 ? a[2] : null);
                 return true;
             case "deny":
                 tm.deny(p, a.length >= 3 ? a[2] : null);
+                return true;
+            case "invites":
+                tm.openMenu(p);
                 return true;
             case "leave":
                 tm.leave(p);
@@ -522,7 +526,7 @@ public class RoomCommand implements CommandExecutor, TabCompleter {
 
     private List<String> tabTeam(String[] a) {
         if (a.length == 2) {
-            return filter(Arrays.asList("2v2", "3v3", "4v4", "accept", "deny", "leave", "info"), a[1]);
+            return filter(Arrays.asList("2v2", "3v3", "4v4", "accept", "deny", "invites", "leave", "info"), a[1]);
         }
         String second = a[1].toLowerCase();
         if (a.length == 3) {
