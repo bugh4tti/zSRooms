@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Todos los menús se leen de menu.yml (54 lugares): hub, main (lista de rooms) y settings. */
+/** Todos los menús se leen de menu.yml (54 lugares): hub, main (lista de rooms), settings e invite. */
 public class Gui implements Listener {
 
     private final ZSRooms plugin;
@@ -30,7 +30,9 @@ public class Gui implements Listener {
     }
 
     public static class Holder implements InventoryHolder {
+        /** "hub", "main", "settings" o "invite" */
         public final String type;
+        /** nombre de la room (settings) o de quien invitó (invite) */
         public final String room;
         /** slot -> sección del item en menu.yml (para sus acciones) */
         public final Map<Integer, ConfigurationSection> items = new HashMap<>();
@@ -82,8 +84,8 @@ public class Gui implements Listener {
         return String.join("&7, ", l);
     }
 
-    /** Reemplaza los placeholders (los de la room solo si hay room). */
-    private String ph(String s, Room r, Player p) {
+    /** Reemplaza los placeholders (los de la room solo si hay room). kv = pares extra "%x%", "valor". */
+    private String ph(String s, Room r, Player p, String... kv) {
         if (r != null) {
             s = s.replace("%room%", r.name)
                     .replace("%mode%", r.modeName())
@@ -95,43 +97,47 @@ public class Gui implements Listener {
                     .replace("%winner%", r.lastWinner)
                     .replace("%loser%", r.lastLoser);
         }
-        return s.replace("%player%", p == null ? "" : p.getName())
+        String out = s.replace("%player%", p == null ? "" : p.getName())
                 .replace("%rooms%", String.valueOf(plugin.manager().all().size()))
                 .replace("%open_death%", String.valueOf(plugin.getConfig().getInt("settings.open-delay.death", 10)))
                 .replace("%open_leave%", String.valueOf(plugin.getConfig().getInt("settings.open-delay.leave", 10)))
                 .replace("%open_disconnect%", String.valueOf(plugin.getConfig().getInt("settings.open-delay.disconnect", 5)))
                 .replace("%team_countdown%", String.valueOf(plugin.getConfig().getInt("team.countdown", 5)))
                 .replace("%spawn_delay%", String.valueOf(plugin.getConfig().getInt("settings.spawn-delay", 5)));
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            out = out.replace(kv[i], kv[i + 1]);
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- construcción
 
-    private ItemStack build(ConfigurationSection sec, Room r, Player p) {
+    private ItemStack build(ConfigurationSection sec, Room r, Player p, String... kv) {
         Material mat = Material.matchMaterial(sec.getString("material", "STONE"));
         if (mat == null || mat.isAir()) mat = Material.STONE;
         ItemStack it = new ItemStack(mat);
         it.setAmount(Math.max(1, Math.min(64, sec.getInt("amount", 1))));
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ZSRooms.color(ph(sec.getString("name", " "), r, p)));
+            meta.setDisplayName(ZSRooms.color(ph(sec.getString("name", " "), r, p, kv)));
             List<String> lore = new ArrayList<>();
-            for (String l : sec.getStringList("lore")) lore.add(ZSRooms.color(ph(l, r, p)));
+            for (String l : sec.getStringList("lore")) lore.add(ZSRooms.color(ph(l, r, p, kv)));
             meta.setLore(lore);
             it.setItemMeta(meta);
         }
         return it;
     }
 
-    private void border(Inventory inv, ConfigurationSection sec, Player p) {
+    private void border(Inventory inv, ConfigurationSection sec, Player p, String... kv) {
         ConfigurationSection b = sec.getConfigurationSection("border");
         if (b == null) return;
-        ItemStack pane = build(b, null, p);
+        ItemStack pane = build(b, null, p, kv);
         for (int slot : b.getIntegerList("slots")) {
             if (slot >= 0 && slot < 54) inv.setItem(slot, pane);
         }
     }
 
-    private void items(Inventory inv, Holder h, ConfigurationSection sec, Room r, Player p) {
+    private void items(Inventory inv, Holder h, ConfigurationSection sec, Room r, Player p, String... kv) {
         ConfigurationSection s = sec.getConfigurationSection("items");
         if (s == null) return;
         for (String key : s.getKeys(false)) {
@@ -139,7 +145,7 @@ public class Gui implements Listener {
             if (it == null) continue;
             int slot = it.getInt("slot", -1);
             if (slot < 0 || slot >= 54) continue;
-            inv.setItem(slot, build(it, r, p));
+            inv.setItem(slot, build(it, r, p, kv));
             h.items.put(slot, it);
         }
     }
@@ -218,6 +224,24 @@ public class Gui implements Listener {
         p.openInventory(inv);
     }
 
+    /** Menú de invitación de team con botones de aceptar y rechazar. */
+    public void openInvite(Player p, String inviter, String mode, boolean ally) {
+        ConfigurationSection sec = menu().getConfigurationSection("invite");
+        if (sec == null) {
+            p.sendMessage(plugin.msg("menu-missing"));
+            return;
+        }
+        String[] kv = {"%inviter%", inviter, "%mode%", mode,
+                "%side%", ally ? val("side-ally", "su aliado") : val("side-enemy", "su enemigo")};
+        Holder h = new Holder("invite", inviter);
+        Inventory inv = Bukkit.createInventory(h, 54,
+                ZSRooms.color(ph(sec.getString("title", "&8Invitación de team"), null, p, kv)));
+        h.inv = inv;
+        border(inv, sec, p, kv);
+        items(inv, h, sec, null, p, kv);
+        p.openInventory(inv);
+    }
+
     // ---------------------------------------------------------------- acciones
 
     private String clickKey(ClickType t) {
@@ -267,6 +291,18 @@ public class Gui implements Listener {
             case "toggle-keepinventory":
             case "toggle-blocks":
                 toggle(p, h, a.toLowerCase());
+                return;
+            case "invite-accept":
+                if (h.type.equals("invite")) {
+                    p.closeInventory();
+                    plugin.teams().accept(p, h.room);
+                }
+                return;
+            case "invite-deny":
+                if (h.type.equals("invite")) {
+                    p.closeInventory();
+                    plugin.teams().deny(p, h.room);
+                }
                 return;
             default:
                 break;
@@ -376,7 +412,7 @@ public class Gui implements Listener {
             }
         }
 
-        // click en un item con acciones (hub, botones de la lista y ajustes)
+        // click en un item con acciones (hub, botones de la lista, ajustes e invitación)
         ConfigurationSection sec = h.items.get(slot);
         if (sec == null) return;
         runItem(p, h, sec, e.getClick());
