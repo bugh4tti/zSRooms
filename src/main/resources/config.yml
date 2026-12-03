@@ -45,7 +45,10 @@ team:
   # segundos de cuenta regresiva antes de empezar el combate
   countdown: 5
   # segundos que dura una invitación
-  invite-seconds: 60
+  invite-seconds: 120
+  # abrir un menú con botones de aceptar y rechazar cuando te invitan
+  # (sirve en celular y Bedrock, donde el chat no se puede tocar)
+  invite-menu: true
   # si está en true los aliados se pueden pegar entre ellos
   friendly-fire: false
 
@@ -200,9 +203,10 @@ messages:
   team-invite-sent: "&aLe mandaste una invitación a &e%player% &acomo &e%side% &7(%mode%)&a."
   team-invite-ally: "&eEl jugador &6%player% &ete ha invitado a participar en la room &6%mode% &ecomo su team."
   team-invite-enemy: "&eEl jugador &6%player% &ete ha invitado a participar en la room &6%mode% &ecomo su enemigo."
+  team-invite-hint: "&7¿No podés tocar los botones? Escribí &e/zsrooms team accept %player% &7o &e/zsrooms team deny %player%&7."
   team-accept-button: "&a&l[aceptar]"
   team-deny-button: "&c&l[rechazar]"
-  team-no-invite: "&cNo tenés invitaciones pendientes."
+  team-no-invite: "&cNo tenés invitaciones pendientes (duran %seconds% segundos)."
   team-invite-expired: "&cEsa invitación ya no sirve."
   team-joined: "&a%player% se unió al team %team%."
   team-left: "&cSaliste del team."
@@ -223,6 +227,7 @@ messages:
   help:
     - "&b&lzSRooms &7- Comandos"
     - "&e/room &7- Abre el menú"
+    - "&e/room perm &7- Ver qué permisos tenés"
     - "&e/room wand <hacha|pico|azada>"
     - "&e/room create <nombre>"
     - "&e/room save <room>"
@@ -238,5 +243,5 @@ messages:
     - "&e/room times &7- Lista de tiempos con [click para editar]"
     - "&e/room settime <death|leave|disconnect|spawn|team|bet> [segundos]"
     - "&e/room team <2v2|3v3|4v4> invite <nick> <aliado|enemigo>"
-    - "&e/room team accept|deny|leave|info"
+    - "&e/room team accept|deny|invites|leave|info"
     - "&e/room reload &7- Recarga config, menu y room.yml"
