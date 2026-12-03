@@ -38,9 +38,17 @@ public class TeamManager {
         this.plugin = plugin;
     }
 
+    private int ttlSeconds() {
+        return Math.max(10, plugin.getConfig().getInt("team.invite-seconds", 120));
+    }
+
     private void purge() {
         long now = System.currentTimeMillis();
         invites.removeIf(i -> i.expires < now);
+    }
+
+    private String noInviteMsg() {
+        return plugin.msg("team-no-invite", "%seconds%", String.valueOf(ttlSeconds()));
     }
 
     // ---------------------------------------------------------------- invitar
@@ -95,28 +103,59 @@ public class TeamManager {
         UUID from = p.getUniqueId();
         UUID to = t.getUniqueId();
         invites.removeIf(i -> i.inviter.equals(from) && i.invitee.equals(to));
-        long ttl = plugin.getConfig().getLong("team.invite-seconds", 60) * 1000L;
-        invites.add(new Invite(from, to, mt, ally, System.currentTimeMillis() + ttl));
+        invites.add(new Invite(from, to, mt, ally, System.currentTimeMillis() + ttlSeconds() * 1000L));
 
         p.sendMessage(plugin.msg("team-invite-sent", "%player%", t.getName(),
                 "%side%", ally ? "aliado" : "enemigo", "%mode%", mt.name()));
         sendInvite(p, t, mt, ally);
     }
 
+    /** Avisa al invitado: texto con botones, ayuda para escribir el comando y menú con botones. */
     private void sendInvite(Player from, Player to, TeamMatch mt, boolean ally) {
         String text = plugin.raw(ally ? "team-invite-ally" : "team-invite-enemy",
                 "%player%", from.getName(), "%mode%", mt.name());
         TextComponent line = new TextComponent(TextComponent.fromLegacyText(text + " "));
 
+        // se usa /zsrooms:zsrooms para que siempre vaya a este plugin aunque otro tenga /room
         TextComponent accept = new TextComponent(TextComponent.fromLegacyText(plugin.raw("team-accept-button")));
-        accept.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/room team accept " + from.getName()));
+        accept.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                "/zsrooms:zsrooms team accept " + from.getName()));
         TextComponent deny = new TextComponent(TextComponent.fromLegacyText(plugin.raw("team-deny-button")));
-        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/room team deny " + from.getName()));
+        deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                "/zsrooms:zsrooms team deny " + from.getName()));
 
         line.addExtra(accept);
         line.addExtra(" ");
         line.addExtra(deny);
         to.spigot().sendMessage(line);
+        to.sendMessage(plugin.raw("team-invite-hint", "%player%", from.getName()));
+
+        // menú con botones: sirve en celular y Bedrock, donde el chat no se puede tocar
+        if (plugin.getConfig().getBoolean("team.invite-menu", true)) {
+            String inviter = from.getName();
+            String mode = mt.name();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (to.isOnline() && plugin.manager().byPlayer(to.getUniqueId()) == null) {
+                    plugin.gui().openInvite(to, inviter, mode, ally);
+                }
+            });
+        }
+    }
+
+    /** /room team invites: vuelve a abrir el menú de la última invitación. */
+    public void openMenu(Player p) {
+        purge();
+        Invite inv = findInvite(p, null);
+        if (inv == null) {
+            p.sendMessage(noInviteMsg());
+            return;
+        }
+        Player from = Bukkit.getPlayer(inv.inviter);
+        if (from == null) {
+            p.sendMessage(plugin.msg("team-invite-expired"));
+            return;
+        }
+        plugin.gui().openInvite(p, from.getName(), inv.match.name(), inv.ally);
     }
 
     private Invite findInvite(Player p, String inviterName) {
@@ -138,7 +177,7 @@ public class TeamManager {
         purge();
         Invite inv = findInvite(p, inviterName);
         if (inv == null) {
-            p.sendMessage(plugin.msg("team-no-invite"));
+            p.sendMessage(noInviteMsg());
             return;
         }
         invites.remove(inv);
@@ -172,7 +211,7 @@ public class TeamManager {
         purge();
         Invite inv = findInvite(p, inviterName);
         if (inv == null) {
-            p.sendMessage(plugin.msg("team-no-invite"));
+            p.sendMessage(noInviteMsg());
             return;
         }
         invites.remove(inv);
@@ -265,4 +304,4 @@ public class TeamManager {
         matches.remove(mt);
         invites.removeIf(i -> i.match == mt);
     }
-                         }
+}
