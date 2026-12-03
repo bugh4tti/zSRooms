@@ -7,6 +7,7 @@
 #   main     -> la lista de rooms (se abre con el botón "Rooms" del hub)
 #   settings -> ajustes de una room (click derecho en la room, solo admins)
 #   bet      -> el menú de apuesta (se abre solo cuando entran los 2 a una room de apuesta)
+#   invite   -> la invitación de team (se abre cuando te invitan a un 2v2, 3v3 o 4v4)
 #
 # Placeholders en cualquier menú (hub, main, settings):
 #   %player% %rooms% %open_death% %open_leave% %open_disconnect%
@@ -15,8 +16,10 @@
 #   %room% %mode% %players% %utilities% %keepinventory% %blocks% %effects% %winner% %loser%
 # Placeholders del menú de apuesta:
 #   %room% %player% %rival% %items% %rival_items% %time%
+# Placeholders del menú de invitación:
+#   %player% %inviter% %mode% %side%
 #
-# Cada item (hub, main, settings) puede tener:
+# Cada item (hub, main, settings, invite) puede tener:
 #   action: una sola acción
 #   actions: una lista de acciones (se hacen con cualquier click)
 #   left-actions / right-actions: solo con click izquierdo / derecho
@@ -34,6 +37,7 @@
 #   "[message] texto"     le manda un mensaje
 #   "[sound] sonido"      reproduce un sonido (ej: ui.button.click)
 #   toggle-utilities, toggle-keepinventory, toggle-blocks (solo en settings)
+#   invite-accept, invite-deny (solo en el menú invite)
 #   back (vuelve al menú anterior), close, none
 #
 # Para cambiar un tiempo desde el juego: "[player] room settime death"
@@ -49,6 +53,8 @@ values:
   effect-format: "&f%effect% %level% &7(%time%)"
   infinite: "∞"
   seconds-suffix: "s"
+  side-ally: "su aliado"
+  side-enemy: "su enemigo"
 
 # ---------------------------------------------------------------------
 # hub: el menú que se abre con /room
@@ -307,6 +313,48 @@ settings:
       name: "&cVolver"
       lore: []
       action: back
+
+# ---------------------------------------------------------------------
+# invite: invitación de team (se abre sola cuando te invitan)
+# ---------------------------------------------------------------------
+invite:
+  title: "&8Invitación de team"
+
+  border:
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]
+
+  items:
+    info:
+      slot: 13
+      material: PAPER
+      name: "&e&l¡Invitación de %inviter%!"
+      lore:
+        - "&7Te invitó a una room &f%mode%"
+        - "&7como &f%side%&7."
+        - " "
+        - "&7Si aceptás, cuando los dos teams"
+        - "&7estén completos te llevamos a la room."
+      action: none
+    accept:
+      slot: 29
+      material: LIME_WOOL
+      name: "&a&l✔ ACEPTAR"
+      lore:
+        - "&7Unirte a la partida de &f%inviter%&7."
+        - " "
+        - "&eClick para aceptar"
+      action: invite-accept
+    reject:
+      slot: 33
+      material: RED_WOOL
+      name: "&c&l✘ RECHAZAR"
+      lore:
+        - "&7Rechazar la invitación."
+        - " "
+        - "&eClick para rechazar"
+      action: invite-deny
 
 # ---------------------------------------------------------------------
 # bet: el menú de apuesta (estilo /trade)
